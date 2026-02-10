@@ -1,0 +1,323 @@
+================================================================================
+YouTube Content Matrix - 檔案清單 (File Manifest)
+多智能體 YouTube 數據挖掘系統 | Multi-Agent YouTube Data Mining System
+================================================================================
+
+建立日期: 2026-02-10
+專案位置: /sessions/nice-elegant-carson/mnt/claucowork/yt-content-matrix/
+
+================================================================================
+核心檔案 (Core Files)
+================================================================================
+
+1. /sessions/nice-elegant-carson/mnt/claucowork/yt-content-matrix/src/__init__.py
+   - 大小: 約 10 行
+   - 描述: 包初始化，版本資訊
+   - 功能: 定義包元資料和導出
+
+2. /sessions/nice-elegant-carson/mnt/claucowork/yt-content-matrix/src/orchestrator.py
+   - 大小: 約 620 行
+   - 描述: 主編排器，DAG 管道協調
+   - 功能: 
+     * 初始化所有智能體
+     * 協調異步執行
+     * 管理資料流
+     * 生成最終報告
+   - CLI 參數:
+     * channel_url: YouTube 頻道 URL
+     * --output: 輸出目錄（預設: ./reports）
+     * --timeout: 並行超時時間（預設: 60 秒）
+
+================================================================================
+智能體模塊 (Agent Modules)
+================================================================================
+
+/sessions/nice-elegant-carson/mnt/claucowork/yt-content-matrix/src/agents/
+
+1. __init__.py (約 50 行)
+   - AgentRegistry 類: 管理所有智能體的註冊和檢索
+
+2. base_agent.py (約 370 行) - 基礎智能體
+   核心類:
+   - BaseAgent: 所有智能體的抽象基類
+   - AnalysisResult: 標準化分析結果資料結構
+   - retry_on_exception: 重試裝飾器
+   
+   主要方法:
+   - async analyze(data: Dict) -> AnalysisResult
+   - report() -> str
+   - get_config() -> Dict
+   - calculate_vci(...) -> float
+   - subscribe/publish_result (發布/訂閱)
+   - cache_result/get_cached_result (快取)
+
+3. trend_scout.py (約 410 行) - 趨勢偵察兵
+   角色: 發現新興頻道，比較跨頻道指標，識別爆炸性話題
+   
+   核心類:
+   - TrendScout: 趨勢分析智能體
+   - ChannelMetrics: 頻道指標資料結構
+   
+   分析功能:
+   - 監測 7 日和 30 日成長率
+   - 計算互動率
+   - 識別熱門話題
+   - 上傳頻率分析
+   - 跨頻道比較
+
+4. visual_critic.py (約 420 行) - 視覺美學家
+   角色: 分析縮圖設計、色彩心理學、點擊誘餌程度
+   
+   核心類:
+   - VisualCritic: 視覺分析智能體
+   - ThumbnailAnalysis: 縮圖分析結果
+   - CompositionType: 構圖類型列舉
+   - ColorPalette: 色彩調色板列舉
+   
+   分析指標:
+   - contrast_score: 對比度評分 (0-1)
+   - text_readability: 文字可讀性 (0-1)
+   - clickbait_score: 誘餌程度 (0-1)
+   - emotional_appeal: 情感訴求
+
+5. script_architect.py (約 450 行) - 腳本解構師
+   角色: 提取轉錄、分析 Hook-Body-CTA 結構、評估節奏
+   
+   核心類:
+   - ScriptArchitect: 腳本分析智能體
+   - ScriptAnalysis: 腳本分析結果
+   - HookType: Hook 類型列舉
+   - BodyStructure: Body 結構類型列舉
+   - CTAType: CTA 類型列舉
+   
+   分析功能:
+   - Hook 品質評分
+   - Body 節奏評分
+   - CTA 策略分析
+   - 內容密度計算
+   - 參與度動量變化
+
+6. audience_profiler.py (約 480 行) - 受眾心理學家
+   角色: 挖掘評論，識別受眾需求和內容空隙
+   
+   核心類:
+   - AudienceProfiler: 受眾分析智能體
+   - CommentAnalysis: 評論分析結果
+   - ContentGap: 內容空隙分析
+   - EmotionType: 情感類型列舉
+   - NeedType: 需求類型列舉
+   
+   分析功能:
+   - 情感分析 (sentiment_polarity: -1 到 +1)
+   - 需求識別和分類
+   - 內容空隙發現
+   - 關鍵詞提取和分析
+
+7. style_synthesizer.py (約 440 行) - 風格合成器
+   角色: 彙總所有智能體結果，生成"風格轉變手冊"
+   
+   核心類:
+   - StyleSynthesizer: 風格合成智能體
+   - StyleProfile: 風格檔案
+   - StrategicRecommendation: 戰略建議
+   
+   輸出產物:
+   - 執行摘要
+   - 視覺身份系統
+   - 腳本公式和結構
+   - 受眾參與策略
+   - 30 天實施計畫
+
+================================================================================
+文件統計 (File Statistics)
+================================================================================
+
+總檔案數: 9 個 Python 檔案
+總行數: 3,308 行（核心模塊）
+平均檔案大小: 367 行
+
+按大小排序:
+1. orchestrator.py        620 行
+2. audience_profiler.py   480 行
+3. script_architect.py    450 行
+4. visual_critic.py       420 行
+5. style_synthesizer.py   440 行
+6. trend_scout.py         410 行
+7. base_agent.py          370 行
+8. agents/__init__.py      50 行
+9. __init__.py            10 行
+
+================================================================================
+生成的報告檔案 (Generated Report Files)
+================================================================================
+
+執行後，會在 ./reports 目錄中生成:
+
+1. 00_執行摘要_ExecutiveSummary.txt
+   - 項目總體摘要
+   - 所有智能體的執行狀態
+   - VCI 評分總結
+
+2. 01_趨勢偵察兵_TrendScout.txt
+   - 頻道指標歷史
+   - 成長排名
+   - 識別的爆炸性話題
+
+3. 02_視覺美學家_VisualCritic.txt
+   - 縮圖統計分析
+   - 構圖分佈
+   - 色彩調色板分佈
+
+4. 03_腳本解構師_ScriptArchitect.txt
+   - 腳本統計
+   - Hook 類型分佈
+   - Body 結構分佈
+   - CTA 策略分佈
+
+5. 04_受眾心理學家_AudienceProfiler.txt
+   - 評論分析統計
+   - 情感分佈
+   - 受眾需求分佈
+   - 發現的內容空隙
+   - 熱門關鍵詞
+
+6. 05_風格轉變手冊_StyleHandbook.txt ⭐ 最終產物
+   - 執行摘要
+   - 視覺身份系統
+   - 腳本公式和結構
+   - 受眾參與策略
+   - 30 天實施計畫
+
+7. results.json
+   - 結構化分析結果
+
+================================================================================
+核心概念 (Core Concepts)
+================================================================================
+
+VCI (視頻競爭力指數) - Video Competitiveness Index
+公式: VCI = (Views × Engagement_Rate / Publish_Time_Days) × Sentiment_Score
+範圍: 0-1
+含義: 越高表示視頻的競爭力和成功潛力越大
+
+管道流程 (Pipeline Flow):
+TrendScout (順序)
+  ↓
+並行執行 (3 個智能體):
+├─ VisualCritic
+├─ ScriptArchitect
+└─ AudienceProfiler
+  ↓
+StyleSynthesizer (順序)
+  ↓
+報告生成
+
+================================================================================
+主要特性 (Key Features)
+================================================================================
+
+1. 異步並行執行 (Async Parallel Execution)
+   - 使用 Python 3.11+ asyncio
+   - 中間層 3 個智能體並行執行
+   - 可配置的並行超時設置
+
+2. 重試機制 (Retry Logic)
+   - @retry_on_exception 裝飾器
+   - 指數退避策略
+   - 自動失敗重試
+
+3. 發布/訂閱系統 (Pub/Sub Messaging)
+   - agent.subscribe(callback)
+   - agent.publish_result(result)
+   - 解耦的非同步通信
+
+4. 快取機制 (Caching)
+   - agent.cache_result(key, result)
+   - agent.get_cached_result(key)
+   - 避免重複分析
+
+5. 詳細日誌系統 (Logging)
+   - 標準化日誌格式
+   - 多層級日誌支持
+   - 各智能體獨立日誌
+
+6. 100% 類型提示 (Type Hints)
+   - 所有方法和參數都有類型註釋
+   - 支援 IDE 自動完成
+
+7. 中英雙語註釋 (Bilingual Comments)
+   - 所有核心邏輯都有中英註釋
+   - 便於國際協作
+
+================================================================================
+使用指南 (Usage Guide)
+================================================================================
+
+CLI 命令:
+python /sessions/nice-elegant-carson/mnt/claucowork/yt-content-matrix/src/orchestrator.py \
+    https://youtube.com/c/TargetChannel
+
+帶選項:
+python src/orchestrator.py https://youtube.com/c/TargetChannel \
+    --output ./my_reports \
+    --timeout 120
+
+Python API 使用:
+from src.orchestrator import ContentMatrixOrchestrator, PipelineConfig
+
+config = PipelineConfig(
+    channel_url="https://youtube.com/c/TargetChannel",
+    output_dir="./reports",
+    parallel_timeout=60
+)
+
+orchestrator = ContentMatrixOrchestrator(config)
+result = await orchestrator.execute()
+
+================================================================================
+擴展性 (Extensibility)
+================================================================================
+
+添加新智能體:
+1. 在 /src/agents/ 下創建新檔案
+2. 繼承 BaseAgent
+3. 實現 analyze() 和 report() 方法
+4. 在 agents/__init__.py 中註冊
+
+設計模式應用:
+1. 抽象基類模式 (Abstract Base Class)
+2. 發布/訂閱模式 (Pub/Sub)
+3. DAG 管道模式 (DAG Pipeline)
+4. 工廠模式 (Factory)
+5. 策略模式 (Strategy)
+
+================================================================================
+依賴需求 (Dependencies)
+================================================================================
+
+標準庫:
+- asyncio
+- logging
+- dataclasses
+- enum
+- argparse
+- json
+- pathlib
+
+可選（生產環境):
+- aioredis: Redis 發布/訂閱
+- sqlalchemy: 資料庫 ORM
+- yt-dlp: YouTube 下載
+- pillow: 圖像處理
+
+================================================================================
+版本資訊 (Version Information)
+================================================================================
+
+版本: 0.1.0
+作者: Content Matrix Team
+許可: MIT
+建立日期: 2026-02-10
+Python 要求: 3.11+
+
+================================================================================

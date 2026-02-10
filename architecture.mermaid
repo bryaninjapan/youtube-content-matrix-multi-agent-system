@@ -1,0 +1,84 @@
+---
+title: YouTube 全棧內容研發矩陣 - 系統架構圖
+---
+graph TB
+    subgraph USER["👤 使用者介面"]
+        CLI["🖥️ CLI<br/>python orchestrator.py<br/>--channel @target"]
+        DASH["📊 Streamlit Dashboard<br/>:8501"]
+    end
+
+    subgraph ORCH["🎯 控制平面 Control Plane"]
+        O["🎼 Orchestrator<br/>指揮官<br/>DAG Pipeline Controller"]
+    end
+
+    subgraph STAGE1["📡 Stage 1: 探索 Discovery"]
+        TS["🔍 Trend Scout<br/>趨勢偵察兵<br/>· 跨頻道對比<br/>· 爆發潛力識別<br/>· VCI 計算"]
+    end
+
+    subgraph STAGE2["⚡ Stage 2: 並行分析 Parallel Analysis"]
+        VC["🎨 Visual Critic<br/>視覺美學家<br/>· 三分法構圖<br/>· 色彩心理學<br/>· Clickbait 評分"]
+        SA["📝 Script Architect<br/>腳本解構師<br/>· Hook-Body-CTA<br/>· 節奏分析<br/>· 轉場偵測"]
+        AP["🧠 Audience Profiler<br/>受眾心理學家<br/>· 情緒挖掘<br/>· 痛點分析<br/>· Content Gap"]
+    end
+
+    subgraph STAGE3["🎭 Stage 3: 合成 Synthesis"]
+        SS["🎭 Style Synthesizer<br/>風格合成器<br/>· 風格轉化手冊<br/>· 差異化方案<br/>· 30天行動計劃"]
+    end
+
+    subgraph TOOLS["🔧 共享工具層 Shared Tools"]
+        MD["📥 Media Downloader<br/>yt-dlp + ffmpeg"]
+        YT["📡 YouTube API v3<br/>Data & Comments"]
+        VA["👁️ Vision API<br/>GPT-4V / Gemini"]
+        NLP["📊 NLP Engine<br/>NLTK + Transformers"]
+    end
+
+    subgraph INFRA["🗄️ 基礎設施層 Infrastructure"]
+        PG["🐘 PostgreSQL 16<br/>結構化數據<br/>:5432"]
+        RD["⚡ Redis 7<br/>Pub/Sub + Cache<br/>:6379"]
+        MO["📦 MinIO<br/>物件儲存<br/>:9000 / :9001"]
+    end
+
+    CLI --> O
+    DASH --> O
+    O -->|"1️⃣ 啟動探索"| TS
+    TS -->|"2️⃣ 並行分派"| VC
+    TS -->|"2️⃣ 並行分派"| SA
+    TS -->|"2️⃣ 並行分派"| AP
+    VC -->|"3️⃣ 匯總"| SS
+    SA -->|"3️⃣ 匯總"| SS
+    AP -->|"3️⃣ 匯總"| SS
+    SS -->|"📋 報告"| DASH
+
+    TS -.->|"API"| YT
+    VC -.->|"圖像分析"| VA
+    VC -.->|"下載縮圖"| MD
+    SA -.->|"取字幕"| MD
+    SA -.->|"文本分析"| NLP
+    AP -.->|"抓評論"| YT
+    AP -.->|"情緒分析"| NLP
+
+    O ---|"任務調度"| RD
+    TS ---|"數據讀寫"| PG
+    VC ---|"數據讀寫"| PG
+    SA ---|"數據讀寫"| PG
+    AP ---|"數據讀寫"| PG
+    SS ---|"數據讀寫"| PG
+    VC ---|"存取素材"| MO
+    MD ---|"存取媒體"| MO
+    SS ---|"存取報告"| MO
+
+    classDef user fill:#e1f5fe,stroke:#01579b,stroke-width:2px
+    classDef orch fill:#fff3e0,stroke:#e65100,stroke-width:3px
+    classDef stage1 fill:#e8f5e9,stroke:#1b5e20,stroke-width:2px
+    classDef stage2 fill:#fce4ec,stroke:#880e4f,stroke-width:2px
+    classDef stage3 fill:#f3e5f5,stroke:#4a148c,stroke-width:2px
+    classDef tool fill:#fffde7,stroke:#f57f17,stroke-width:1px
+    classDef infra fill:#eceff1,stroke:#263238,stroke-width:2px
+
+    class CLI,DASH user
+    class O orch
+    class TS stage1
+    class VC,SA,AP stage2
+    class SS stage3
+    class MD,YT,VA,NLP tool
+    class PG,RD,MO infra

@@ -1,0 +1,558 @@
+# =============================================================================
+# YouTube 全棧內容研發矩陣 (Full-Stack Content R&D Matrix)
+# Docker Compose 多角色 Agent 系統架構
+# =============================================================================
+#
+# 架構說明 (Architecture Overview):
+#
+#   ┌─────────────────────── frontend network ───────────────────────┐
+#   │  [Dashboard :8501]   [MinIO Console :9001]                    │
+#   └───────────────────────────┬────────────────────────────────────┘
+#                               │
+#   ┌─────────────────────── backend network ────────────────────────┐
+#   │  [PostgreSQL :5432]  [Redis :6379]  [MinIO :9000]             │
+#   └───────────────────────────┬────────────────────────────────────┘
+#                               │
+#   ┌─────────────────────── agent-net ──────────────────────────────┐
+#   │  [Orchestrator]                                                │
+#   │      ↓                                                         │
+#   │  [Trend Scout] ──→ [Visual Critic]  ┐                         │
+#   │                 ──→ [Script Architect] ├──→ [Style Synthesizer]│
+#   │                 ──→ [Audience Profiler]┘                       │
+#   │                                                                │
+#   │  [Media Downloader] (共享工具容器)                              │
+#   └────────────────────────────────────────────────────────────────┘
+#
+# 啟動方式: make up 或 docker compose up -d
+# =============================================================================
+
+version: "3.8"
+
+# =============================================================================
+# 自訂網路 (Custom Networks)
+# 三層隔離: 前端展示 / 後端基建 / Agent 通訊
+# =============================================================================
+networks:
+  frontend:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.1.0/24
+    labels:
+      com.ytmatrix.description: "前端展示層 - Dashboard & Console"
+
+  backend:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.2.0/24
+    labels:
+      com.ytmatrix.description: "後端基建層 - DB, Cache, Storage"
+
+  agent-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.3.0/24
+    labels:
+      com.ytmatrix.description: "Agent 通訊層 - 五角色 + 指揮官"
+
+# =============================================================================
+# 持久化數據卷 (Persistent Volumes)
+# =============================================================================
+volumes:
+  postgres_data:
+    labels:
+      com.ytmatrix.description: "PostgreSQL 結構化數據"
+  redis_data:
+    labels:
+      com.ytmatrix.description: "Redis 快取與訊息佇列"
+  minio_data:
+    labels:
+      com.ytmatrix.description: "MinIO 物件儲存 (縮圖/影片/報告)"
+  shared_models:
+    labels:
+      com.ytmatrix.description: "共享 AI 模型快取"
+  yt_downloads:
+    labels:
+      com.ytmatrix.description: "yt-dlp 下載暫存區"
+  agent_logs:
+    labels:
+      com.ytmatrix.description: "Agent 日誌持久化"
+  report_output:
+    labels:
+      com.ytmatrix.description: "最終報告輸出目錄"
+
+# =============================================================================
+# 服務定義 (Service Definitions)
+# =============================================================================
+services:
+
+  # ---------------------------------------------------------------------------
+  # 🗄️ 基礎設施層 (Infrastructure Layer)
+  # ---------------------------------------------------------------------------
+
+  # PostgreSQL - 結構化數據儲存
+  # 儲存: 頻道資料、影片元數據、分析結果、Agent 任務狀態
+  postgres:
+    image: postgres:16-alpine
+    container_name: ytm-postgres
+    hostname: postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ytmatrix}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ytmatrix_secure_2026}
+      POSTGRES_DB: ${POSTGRES_DB:-yt_content_matrix}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./config/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ytmatrix} -d ${POSTGRES_DB:-yt_content_matrix}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - backend
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+    labels:
+      com.ytmatrix.role: "infrastructure"
+      com.ytmatrix.tier: "database"
+
+  # Redis - 訊息代理 & 快取
+  # 用途: Agent 間 Pub/Sub 通訊、任務佇列、結果快取
+  redis:
+    image: redis:7-alpine
+    container_name: ytm-redis
+    hostname: redis
+    command: >
+      redis-server
+      --appendonly yes
+      --maxmemory 512mb
+      --maxmemory-policy allkeys-lru
+      --requirepass ${REDIS_PASSWORD:-redis_secure_2026}
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-redis_secure_2026}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - backend
+      - agent-net
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
+    labels:
+      com.ytmatrix.role: "infrastructure"
+      com.ytmatrix.tier: "cache-broker"
+
+  # MinIO - S3 相容物件儲存
+  # 儲存: 影片縮圖、低解析影片幀、AI 生成素材、報告附件
+  minio:
+    image: minio/minio:latest
+    container_name: ytm-minio
+    hostname: minio
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minio_secure_2026}
+    ports:
+      - "${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+      start_period: 30s
+    networks:
+      - backend
+      - frontend
+      - agent-net
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+    labels:
+      com.ytmatrix.role: "infrastructure"
+      com.ytmatrix.tier: "object-storage"
+
+  # ---------------------------------------------------------------------------
+  # 🎯 指揮官 (Orchestrator)
+  # 負責調度 5 個 Agent 的 DAG 工作流
+  # Pipeline: Scout → (Critic + Architect + Profiler 並行) → Synthesizer
+  # ---------------------------------------------------------------------------
+  orchestrator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        INSTALL_DEV: "false"
+    container_name: ytm-orchestrator
+    hostname: orchestrator
+    environment:
+      - AGENT_ROLE=orchestrator
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-ytmatrix}:${POSTGRES_PASSWORD:-ytmatrix_secure_2026}@postgres:5432/${POSTGRES_DB:-yt_content_matrix}
+      - REDIS_URL=redis://:${REDIS_PASSWORD:-redis_secure_2026}@redis:6379/0
+      - MINIO_ENDPOINT=minio:9000
+      - MINIO_ACCESS_KEY=${MINIO_ROOT_USER:-minioadmin}
+      - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD:-minio_secure_2026}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
+      - YOUTUBE_API_KEY=${YOUTUBE_API_KEY:-}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - PYTHONUNBUFFERED=1
+    ports:
+      - "${ORCHESTRATOR_PORT:-8000}:8000"
+    volumes:
+      - ./src:/app/src:ro
+      - ./config:/app/config:ro
+      - agent_logs:/app/logs
+      - report_output:/app/reports
+      - shared_models:/app/models
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    command: ["python", "-m", "src.orchestrator", "--mode", "server"]
+    networks:
+      - backend
+      - agent-net
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 2G
+    labels:
+      com.ytmatrix.role: "orchestrator"
+      com.ytmatrix.tier: "control-plane"
+
+  # ---------------------------------------------------------------------------
+  # 🔍 Agent 1: 趨勢偵察兵 (Trend Scout)
+  # 跨頻道橫向對比，挖掘同領域中正在上升的小頻道
+  # 識別哪些主題具有「爆發潛力」
+  # ---------------------------------------------------------------------------
+  trend-scout:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ytm-trend-scout
+    hostname: trend-scout
+    environment:
+      - AGENT_ROLE=trend_scout
+      - AGENT_NAME=趨勢偵察兵
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-ytmatrix}:${POSTGRES_PASSWORD:-ytmatrix_secure_2026}@postgres:5432/${POSTGRES_DB:-yt_content_matrix}
+      - REDIS_URL=redis://:${REDIS_PASSWORD:-redis_secure_2026}@redis:6379/1
+      - YOUTUBE_API_KEY=${YOUTUBE_API_KEY:-}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - ./src:/app/src:ro
+      - ./config:/app/config:ro
+      - agent_logs:/app/logs
+    depends_on:
+      orchestrator:
+        condition: service_started
+    command: ["python", "-m", "src.agents.trend_scout", "--listen"]
+    networks:
+      - agent-net
+      - backend
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+    labels:
+      com.ytmatrix.role: "agent"
+      com.ytmatrix.agent: "trend-scout"
+      com.ytmatrix.tier: "analysis"
+      com.ytmatrix.stage: "1-discovery"
+
+  # ---------------------------------------------------------------------------
+  # 🎨 Agent 2: 視覺美學家 (Visual Critic)
+  # 多模態視覺分析：封面圖三分法構圖、色彩心理學、點擊誘騙力評分
+  # 使用 Vision API (GPT-4V / Gemini) 進行圖像理解
+  # ---------------------------------------------------------------------------
+  visual-critic:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ytm-visual-critic
+    hostname: visual-critic
+    environment:
+      - AGENT_ROLE=visual_critic
+      - AGENT_NAME=視覺美學家
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-ytmatrix}:${POSTGRES_PASSWORD:-ytmatrix_secure_2026}@postgres:5432/${POSTGRES_DB:-yt_content_matrix}
+      - REDIS_URL=redis://:${REDIS_PASSWORD:-redis_secure_2026}@redis:6379/2
+      - MINIO_ENDPOINT=minio:9000
+      - MINIO_ACCESS_KEY=${MINIO_ROOT_USER:-minioadmin}
+      - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD:-minio_secure_2026}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - ./src:/app/src:ro
+      - ./config:/app/config:ro
+      - agent_logs:/app/logs
+      - shared_models:/app/models
+      - yt_downloads:/tmp/yt-downloads
+    depends_on:
+      orchestrator:
+        condition: service_started
+    command: ["python", "-m", "src.agents.visual_critic", "--listen"]
+    networks:
+      - agent-net
+      - backend
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2.5G
+    labels:
+      com.ytmatrix.role: "agent"
+      com.ytmatrix.agent: "visual-critic"
+      com.ytmatrix.tier: "analysis"
+      com.ytmatrix.stage: "2-parallel"
+
+  # ---------------------------------------------------------------------------
+  # 📝 Agent 3: 腳本解構師 (Script Architect)
+  # 提取影片逐字稿，分析 Hook(前10秒) - Body - CTA 的時間分配與節奏
+  # 使用 yt-dlp 取得字幕，NLP 模型分析結構
+  # ---------------------------------------------------------------------------
+  script-architect:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ytm-script-architect
+    hostname: script-architect
+    environment:
+      - AGENT_ROLE=script_architect
+      - AGENT_NAME=腳本解構師
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-ytmatrix}:${POSTGRES_PASSWORD:-ytmatrix_secure_2026}@postgres:5432/${POSTGRES_DB:-yt_content_matrix}
+      - REDIS_URL=redis://:${REDIS_PASSWORD:-redis_secure_2026}@redis:6379/3
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - ./src:/app/src:ro
+      - ./config:/app/config:ro
+      - agent_logs:/app/logs
+      - yt_downloads:/tmp/yt-downloads
+    depends_on:
+      orchestrator:
+        condition: service_started
+    command: ["python", "-m", "src.agents.script_architect", "--listen"]
+    networks:
+      - agent-net
+      - backend
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 2G
+    labels:
+      com.ytmatrix.role: "agent"
+      com.ytmatrix.agent: "script-architect"
+      com.ytmatrix.tier: "analysis"
+      com.ytmatrix.stage: "2-parallel"
+
+  # ---------------------------------------------------------------------------
+  # 🧠 Agent 4: 受眾心理學家 (Audience Profiler)
+  # 分析評論區中的「渴望、憤怒、疑惑」情緒
+  # 找出競爭對手沒能滿足觀眾的「內容空隙」(Content Gap)
+  # ---------------------------------------------------------------------------
+  audience-profiler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ytm-audience-profiler
+    hostname: audience-profiler
+    environment:
+      - AGENT_ROLE=audience_profiler
+      - AGENT_NAME=受眾心理學家
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-ytmatrix}:${POSTGRES_PASSWORD:-ytmatrix_secure_2026}@postgres:5432/${POSTGRES_DB:-yt_content_matrix}
+      - REDIS_URL=redis://:${REDIS_PASSWORD:-redis_secure_2026}@redis:6379/4
+      - YOUTUBE_API_KEY=${YOUTUBE_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - ./src:/app/src:ro
+      - ./config:/app/config:ro
+      - agent_logs:/app/logs
+    depends_on:
+      orchestrator:
+        condition: service_started
+    command: ["python", "-m", "src.agents.audience_profiler", "--listen"]
+    networks:
+      - agent-net
+      - backend
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 1.5G
+    labels:
+      com.ytmatrix.role: "agent"
+      com.ytmatrix.agent: "audience-profiler"
+      com.ytmatrix.tier: "analysis"
+      com.ytmatrix.stage: "2-parallel"
+
+  # ---------------------------------------------------------------------------
+  # 🎭 Agent 5: 風格合成器 (Style Synthesizer)
+  # 匯總所有 Agent 數據，生成「風格轉化手冊」
+  # 告訴你如何保留對手的優點，並加入你的個人特色
+  # ---------------------------------------------------------------------------
+  style-synthesizer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ytm-style-synthesizer
+    hostname: style-synthesizer
+    environment:
+      - AGENT_ROLE=style_synthesizer
+      - AGENT_NAME=風格合成器
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-ytmatrix}:${POSTGRES_PASSWORD:-ytmatrix_secure_2026}@postgres:5432/${POSTGRES_DB:-yt_content_matrix}
+      - REDIS_URL=redis://:${REDIS_PASSWORD:-redis_secure_2026}@redis:6379/5
+      - MINIO_ENDPOINT=minio:9000
+      - MINIO_ACCESS_KEY=${MINIO_ROOT_USER:-minioadmin}
+      - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD:-minio_secure_2026}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - ./src:/app/src:ro
+      - ./config:/app/config:ro
+      - agent_logs:/app/logs
+      - report_output:/app/reports
+      - shared_models:/app/models
+    depends_on:
+      orchestrator:
+        condition: service_started
+    command: ["python", "-m", "src.agents.style_synthesizer", "--listen"]
+    networks:
+      - agent-net
+      - backend
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2.5G
+    labels:
+      com.ytmatrix.role: "agent"
+      com.ytmatrix.agent: "style-synthesizer"
+      com.ytmatrix.tier: "synthesis"
+      com.ytmatrix.stage: "3-synthesis"
+
+  # ---------------------------------------------------------------------------
+  # 📥 共享工具: 媒體下載器 (Media Downloader)
+  # yt-dlp 驅動，負責下載縮圖、低解析影片、提取字幕
+  # ---------------------------------------------------------------------------
+  media-downloader:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ytm-media-downloader
+    hostname: media-downloader
+    environment:
+      - AGENT_ROLE=media_downloader
+      - REDIS_URL=redis://:${REDIS_PASSWORD:-redis_secure_2026}@redis:6379/6
+      - MINIO_ENDPOINT=minio:9000
+      - MINIO_ACCESS_KEY=${MINIO_ROOT_USER:-minioadmin}
+      - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD:-minio_secure_2026}
+      - DOWNLOAD_DIR=/tmp/yt-downloads
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - ./src:/app/src:ro
+      - yt_downloads:/tmp/yt-downloads
+    depends_on:
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    command: ["python", "-m", "src.tools.media_downloader", "--serve"]
+    networks:
+      - agent-net
+      - backend
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+    labels:
+      com.ytmatrix.role: "tool"
+      com.ytmatrix.tier: "utility"
+
+  # ---------------------------------------------------------------------------
+  # 📊 前端: Streamlit 數據儀表板
+  # 視覺化展示分析結果、風格報告、趨勢圖表
+  # ---------------------------------------------------------------------------
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile.dashboard
+    container_name: ytm-dashboard
+    hostname: dashboard
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-ytmatrix}:${POSTGRES_PASSWORD:-ytmatrix_secure_2026}@postgres:5432/${POSTGRES_DB:-yt_content_matrix}
+      - REDIS_URL=redis://:${REDIS_PASSWORD:-redis_secure_2026}@redis:6379/0
+      - MINIO_ENDPOINT=minio:9000
+      - MINIO_ACCESS_KEY=${MINIO_ROOT_USER:-minioadmin}
+      - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD:-minio_secure_2026}
+      - ORCHESTRATOR_URL=http://orchestrator:8000
+      - PYTHONUNBUFFERED=1
+    ports:
+      - "${DASHBOARD_PORT:-8501}:8501"
+    volumes:
+      - ./src:/app/src:ro
+      - ./config:/app/config:ro
+      - ./dashboard:/app/dashboard:ro
+      - report_output:/app/reports:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      orchestrator:
+        condition: service_started
+    networks:
+      - frontend
+      - backend
+      - agent-net
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+    labels:
+      com.ytmatrix.role: "frontend"
+      com.ytmatrix.tier: "presentation"
