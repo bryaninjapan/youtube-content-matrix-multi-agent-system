@@ -23,8 +23,7 @@ class Settings(BaseSettings):
 
     # API Keys
     YOUTUBE_API_KEY: str = ""
-    OPENAI_API_KEY: str = ""
-    GEMINI_API_KEY: Optional[str] = None
+    GOOGLE_API_KEY: Optional[str] = None
 
     # Database
     DATABASE_URL: str = "sqlite:///./yt_content.db"
@@ -50,8 +49,8 @@ class Settings(BaseSettings):
     DOWNLOAD_TIMEOUT_SECONDS: int = 600  # 10 minutes
 
     # Vision Model Configuration
-    VISION_PROVIDER: str = "openai"  # openai or gemini
-    VISION_MODEL: str = "gpt-4-vision-preview"
+    VISION_PROVIDER: str = "gemini"
+    VISION_MODEL: str = "gemini-2.0-flash"
 
     # Analysis Configuration
     SENTIMENT_MODEL: str = "vader"
@@ -101,7 +100,7 @@ class Settings(BaseSettings):
         Returns:
             True if all required keys are set / 如果所有必需密钥都已设置返回 True
         """
-        required = ["YOUTUBE_API_KEY", "OPENAI_API_KEY"]
+        required = ["YOUTUBE_API_KEY", "GOOGLE_API_KEY"]
         missing = [key for key in required if not getattr(self, key)]
 
         if missing:

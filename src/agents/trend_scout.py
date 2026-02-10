@@ -306,10 +306,23 @@ class TrendScout(BaseAgent):
 
         report.append("\n=== 識別的爆炸性話題 ===")
         if self.trending_topics:
-            for topic, count in sorted(
-                self.trending_topics.items(), key=lambda x: x[1], reverse=True
-            )[:5]:
-                report.append(f"• {topic}: {count} 次提及")
+            # 支援 Dict[str, int] 或 巢狀 trending 結構
+            items = []
+            inner = self.trending_topics.get("trending", self.trending_topics)
+            if isinstance(inner, dict):
+                for k, v in inner.items():
+                    if isinstance(v, (int, float)):
+                        items.append((k, int(v)))
+                    elif isinstance(v, dict) and "mentions" in v:
+                        items.append((k, v["mentions"]))
+            if items:
+                for topic, count in sorted(items, key=lambda x: x[1], reverse=True)[:5]:
+                    report.append(f"• {topic}: {count} 次提及")
+            elif isinstance(self.trending_topics.get("topic_insights"), list):
+                for insight in self.trending_topics["topic_insights"][:5]:
+                    report.append(f"• {insight}")
+            else:
+                report.append("尚未識別話題")
         else:
             report.append("尚未識別話題")
 

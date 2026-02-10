@@ -152,7 +152,7 @@ CONFIGURATION (config/) - 302 Lines
    - Pydantic BaseSettings class for environment variables
    - Settings groups:
      * Application: APP_NAME, APP_VERSION, DEBUG, LOG_LEVEL
-     * APIs: YOUTUBE_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY
+     * APIs: YOUTUBE_API_KEY, GOOGLE_API_KEY
      * Database: DATABASE_URL, DB_POOL_SIZE, DB_MAX_OVERFLOW, DB_TIMEOUT
      * Storage: MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY, MINIO_USE_SSL
      * YouTube: YOUTUBE_MAX_RESULTS, YOUTUBE_REGION_CODE, YOUTUBE_COMMENT_LANGUAGE
@@ -379,7 +379,7 @@ NEXT STEPS FOR USERS
 
 2. Configure API Keys:
    nano .env
-   # Add YOUTUBE_API_KEY and OPENAI_API_KEY
+   # Add YOUTUBE_API_KEY and GOOGLE_API_KEY
 
 3. Start Services:
    make up

@@ -93,8 +93,8 @@ make logs
 # YouTube API
 YOUTUBE_API_KEY=your_api_key_here
 
-# OpenAI (用於視覺分析)
-OPENAI_API_KEY=your_api_key_here
+# Google Gemini (用於視覺分析)
+GOOGLE_API_KEY=your_api_key_here
 
 # 數據庫 (默認: SQLite)
 DATABASE_URL=sqlite:///./yt_content.db

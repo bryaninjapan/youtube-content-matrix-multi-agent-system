@@ -328,9 +328,10 @@ class ScriptArchitect(BaseAgent):
                     self.cta_strategy_patterns.get(cta, 0) + 1
                 )
 
+            total_duration = 300 + (i * 60)  # 5-15 分鐘
             analysis = ScriptAnalysis(
                 video_id=video_id,
-                total_duration_seconds=300 + (i * 60),  # 5-15 分鐘
+                total_duration_seconds=total_duration,
                 hook_type=hook_type,
                 hook_quality_score=0.75 + (i * 0.05),
                 body_structure=body_structure,
@@ -338,7 +339,7 @@ class ScriptArchitect(BaseAgent):
                 cta_count=2 + i,
                 cta_types=cta_types,
                 cta_placement_score=0.65 + (i * 0.08),
-                content_density=len(transcript.split()) / (analysis.total_duration_seconds / 60),
+                content_density=len(transcript.split()) / (total_duration / 60) if total_duration else 0,
                 engagement_momentum=0.60 + (i * 0.05),
             )
             analyses.append(analysis)

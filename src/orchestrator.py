@@ -168,11 +168,13 @@ class ContentMatrixOrchestrator:
             parallel_data = await self._prepare_parallel_data(self.scout_result)
 
             # 並行執行三個智能體
-            results = await asyncio.gather(
+            tasks = [
                 self._execute_critic(parallel_data),
                 self._execute_architect(parallel_data),
                 self._execute_profiler(parallel_data),
-                return_exceptions=True,
+            ]
+            results = await asyncio.wait_for(
+                asyncio.gather(*tasks, return_exceptions=True),
                 timeout=self.config.parallel_timeout,
             )
 

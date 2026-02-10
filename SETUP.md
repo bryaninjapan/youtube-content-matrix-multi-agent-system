@@ -75,6 +75,34 @@ cp .env.example .env
 nano .env
 ```
 
+### API Keys 取得方式 / How to Obtain API Keys
+
+本專案需要以下 API 金鑰，請於編輯 `.env` 前先完成申請與配置。
+
+#### YouTube Data API v3 金鑰 (YOUTUBE_API_KEY)
+
+**注意**：YouTube API 與 Google Gemini API 使用不同的憑證，需在 Google Cloud Console 分別建立。
+
+| 步驟 | 操作 |
+|------|------|
+| 1 | 開啟 [Google Cloud Console](https://console.cloud.google.com/) 並登入 |
+| 2 | 點擊頂部「選擇專案」→「新增專案」→ 輸入專案名稱（如 `YouTube Content Matrix`）→「建立」 |
+| 3 | 左側選單 →「API 和服務」→「已啟用的 API 和服務」→ 點「啟用 API 和服務」 |
+| 4 | 搜尋 **YouTube Data API v3** → 點選後按「啟用」 |
+| 5 | 左側選單 →「API 和服務」→「憑證」→「建立憑證」→「API 金鑰」 |
+| 6 | 建立完成後複製 API key，填入 `.env` 的 `YOUTUBE_API_KEY=` |
+
+**建議（可選）**：在憑證頁面點選該 API key →「API restriction」→ 選擇「限制金鑰」→ 僅勾選「YouTube Data API v3」→ 儲存，以提升安全性。
+
+**快速連結**：
+- [建立 API 金鑰](https://console.cloud.google.com/apis/credentials)
+- [啟用 YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com)
+- [配額與用量](https://console.cloud.google.com/apis/api/youtube.googleapis.com/quotas)（免費每日約 10,000 units）
+
+#### Google Gemini API 金鑰 (GOOGLE_API_KEY)
+
+從 [Google AI Studio](https://aistudio.google.com/app/apikey) 建立，用於視覺分析與內容生成。**此 key 與 YouTube API key 不同**，無法通用。
+
 ### Step 2: Create Required Directories / 步驟2：創建所需目錄
 
 ```bash
@@ -527,6 +555,8 @@ For production environments:
 ## Environment Variables Reference / 環境變數參考
 
 See `.env.example` for complete list of configurable parameters.
+
+**API 金鑰取得**：若需建立 `YOUTUBE_API_KEY`、`GOOGLE_API_KEY`，請參考上方 [API Keys 取得方式](#api-keys-取得方式--how-to-obtain-api-keys) 章節。
 
 ## Support & Documentation / 支持和文檔
 

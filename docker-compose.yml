@@ -216,7 +216,6 @@ services:
       - MINIO_ENDPOINT=minio:9000
       - MINIO_ACCESS_KEY=${MINIO_ROOT_USER:-minioadmin}
       - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD:-minio_secure_2026}
-      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
       - YOUTUBE_API_KEY=${YOUTUBE_API_KEY:-}
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
@@ -311,7 +310,6 @@ services:
       - MINIO_ENDPOINT=minio:9000
       - MINIO_ACCESS_KEY=${MINIO_ROOT_USER:-minioadmin}
       - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD:-minio_secure_2026}
-      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - PYTHONUNBUFFERED=1
@@ -356,7 +354,6 @@ services:
       - AGENT_NAME=腳本解構師
       - DATABASE_URL=postgresql://${POSTGRES_USER:-ytmatrix}:${POSTGRES_PASSWORD:-ytmatrix_secure_2026}@postgres:5432/${POSTGRES_DB:-yt_content_matrix}
       - REDIS_URL=redis://:${REDIS_PASSWORD:-redis_secure_2026}@redis:6379/3
-      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - PYTHONUNBUFFERED=1
     volumes:
@@ -400,7 +397,6 @@ services:
       - DATABASE_URL=postgresql://${POSTGRES_USER:-ytmatrix}:${POSTGRES_PASSWORD:-ytmatrix_secure_2026}@postgres:5432/${POSTGRES_DB:-yt_content_matrix}
       - REDIS_URL=redis://:${REDIS_PASSWORD:-redis_secure_2026}@redis:6379/4
       - YOUTUBE_API_KEY=${YOUTUBE_API_KEY:-}
-      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - PYTHONUNBUFFERED=1
     volumes:
@@ -445,7 +441,6 @@ services:
       - MINIO_ENDPOINT=minio:9000
       - MINIO_ACCESS_KEY=${MINIO_ROOT_USER:-minioadmin}
       - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD:-minio_secure_2026}
-      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - PYTHONUNBUFFERED=1
     volumes:
